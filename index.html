@@ -91,6 +91,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #pgB .leaflet-container{font:inherit}
 #pgB .mapbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px;font-size:13px;color:var(--mut)}
 #pgB .mapbar label{display:flex;gap:4px;align-items:center}
+#pgB .lnbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mut)}
+#pgB .lnbar button{padding:4px 12px;font-size:14px}
+#pgB .lnbar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#pgB .lnbar b{color:var(--fg);font-size:15px}
 #pgB .tkpin{background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;font-weight:700;white-space:nowrap;font-size:12px}
 /* ===== 自動化監測儀器（邊坡單元內／附近）===== */
 .si{--si-acc:#14689a;--si-accbg:#e4f0f8;--si-sub:#5b6560;--si-line:#d9dedb;font-size:14px;line-height:1.5;color:inherit}
@@ -114,11 +118,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .si .ds{font-size:12px;color:var(--si-sub);white-space:nowrap}
 .si .t-TM{background:#eeedfe;color:#3c3489}.si .t-ELP{background:#e6f1fb;color:#0c447c}.si .t-MC{background:#e1f5ee;color:#085041}
 .si .t-CCTV{background:#fbeaf0;color:#72243e}.si .t-STI{background:#faece7;color:#712b13}.si .t-RAIN{background:#dceefc;color:#042c53}
+.si .t-esc{background:#e6f3ea;color:#1f7a45;white-space:nowrap}.si .ds a{color:inherit}
 .si .t-LC{background:#faeeda;color:#633806}.si .t-ETI{background:#eaf3de;color:#27500a}.si .t-SAA{background:#fcebeb;color:#791f1f}.si .t-DS{background:#f1efe8;color:#444441}
 @media (prefers-color-scheme: dark){
 .si .t-TM{background:#3c3489;color:#cecbf6}.si .t-ELP{background:#0c447c;color:#b5d4f4}.si .t-MC{background:#085041;color:#9fe1cb}
 .si .t-CCTV{background:#72243e;color:#f4c0d1}.si .t-STI{background:#712b13;color:#f5c4b3}.si .t-RAIN{background:#042c53;color:#85b7eb}
-.si .t-LC{background:#633806;color:#fac775}.si .t-ETI{background:#27500a;color:#c0dd97}.si .t-SAA{background:#791f1f;color:#f7c1c1}.si .t-DS{background:#444441;color:#d3d1c7}}
+.si .t-esc{background:#16291f;color:#5fcf8c}.si .t-LC{background:#633806;color:#fac775}.si .t-ETI{background:#27500a;color:#c0dd97}.si .t-SAA{background:#791f1f;color:#f7c1c1}.si .t-DS{background:#444441;color:#d3d1c7}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -147,6 +152,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </div>
 <div class="label" id="label"></div>
 <div class="label" id="slope" style="margin-top:-8px;font-variant-numeric:tabular-nums"></div>
+<div class="label" id="esc" style="margin-top:-8px;font-variant-numeric:tabular-nums"></div>
 <div class="label" style="margin-top:-6px">
   初始校正 <input id="adj" type="number" inputmode="numeric" step="1" value="0"
   style="width:64px;font-size:15px;padding:4px 6px;border-radius:6px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)"> 秒（正值＝預估再延後）
@@ -167,12 +173,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 
 <div id="map"><div class="m" style="padding:14px">地圖載入中…（需連網）</div></div>
-<div class="mapbar"><label><input type="checkbox" id="follow" checked style="width:auto"> 地圖跟隨目前位置</label><span>點地圖任一處可查詢該點最近里程</span></div>
+<div class="mapbar"><label><input type="checkbox" id="follow" checked style="width:auto"> 地圖跟隨目前位置</label><label><input type="checkbox" id="escmk" checked style="width:auto"> 逃生門</label><span>點地圖任一處可查詢該點最近里程</span></div>
 <div class="card">
   <div class="m">最近里程</div>
   <div class="big" id="tk">—</div>
   <div id="num" class="m"></div>
   <div id="slope2" class="m" style="margin-top:4px;font-variant-numeric:tabular-nums"></div>
+  <div class="lnbar" id="lnbar">線別 <button data-ln="A">自動</button><button data-ln="E">東線</button><button data-ln="W">西線</button> <span id="lnst"></span></div>
+  <div id="esc2" class="m" style="margin-top:4px;font-variant-numeric:tabular-nums"></div>
   <div id="off" style="margin-top:6px"></div>
   <div id="acc" class="m"></div>
   <div id="gm" style="margin-top:8px"></div>
@@ -185,7 +193,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div class="m" id="fillmsg" style="margin-top:6px"></div>
 </div>
 <div class="m">資料：高鐵沿線 KML（17 段，主線）＋ 里程 KMZ（250 m 樁）。線形以 TWD97 TM2 平面距離計，與里程差 &lt; 1 m；已簡化（容差 0.3 m）。
-定位精度取決於手機 GPS（約 5–20 m），隧道內無法定位。離線路 &gt; 500 m 會提示。</div>
+定位精度取決於手機 GPS（約 5–20 m），隧道內無法定位。離線路 &gt; 500 m 會提示。<br>
+線別「自動」：持續追蹤時依里程增減判斷（里程增加＝南下＝東線，減少＝北上＝西線，需移動約 40 m 以上、時速 15 km/h 以上）；未移動時依所在位置在中心線哪一側（離中心線 10 m 以上才判斷）。GPS 誤差大於雙線間距，靜止時的側別判斷僅供參考，不確定時請手動指定。逃生門資料：高鐵逃生門清單 292 筆，台北隧道段視為雙線共用。</div>
 
 </div></section>
 <script>
@@ -1553,6 +1562,350 @@ function setSlope(el, meters){
   const html = slopeHtml(meters);
   if(el._html !== html){ el.innerHTML = html; el._html = html; }
 }
+/* ===== 逃生門（共用：列車距離、里程定位兩頁） =====
+ * 來源：高鐵逃生門清單 xls（292 筆）。格式：名稱;線別;里程(m);鄰近道路;緯度;經度
+ * 線別：E＝東線（南下線，面向里程增加方向左手邊；原表 direction=S）、W＝西線（北上線；原表 N）、
+ *       B＝台北隧道段（原表僅標 S，視為雙線共用）。
+ * 原表 #33 TK000+588、#30 TK000+072 依座標投影應為 TK-000+588、TK-000+072，已更正。
+ * 苗栗03 原表 TK93+760，座標投影約在 TK93+980，原表里程未更動，僅供留意。 */
+const ESC_RAW = `
+台北隧道段#39;B;-3418;;25.052783;121.608090
+台北隧道段#38;B;-3048;;25.052388;121.604349
+台北隧道段#36;B;-2453;;25.051435;121.598490
+台北隧道段#35;B;-1675;;25.050187;121.590851
+台北隧道段#34;B;-1195;;25.049408;121.586234
+台北隧道段#33;B;-588;;25.048624;121.579972
+台北隧道段#30;B;-72;;25.048707;121.575235
+台北隧道段#29;B;253;;25.048835;121.571943
+台北隧道段#26;B;907;東興路北側;25.047575;121.565842
+台北隧道段#25;B;1161;東寧路北側;25.047207;121.563340
+台北隧道段#23;B;1473;光復南路北側;25.046157;121.560744
+台北隧道段#22;B;1808;光復南路南側（光復緊急停靠站）;25.044887;121.557395
+台北隧道段#21;B;1850;光復南路南側（光復緊急停靠站）;25.044745;121.556829
+台北隧道段#20;B;1959;延吉街北側（光復緊急停靠站）;25.044625;121.556188
+台北隧道段#19;B;2002;延吉街北側（光復緊急停靠站）;25.044543;121.555611
+台北隧道段#18;B;2229;延吉街南側;25.044267;121.553338
+台北隧道段#17;B;2617;敦化南路北側;25.044623;121.549659
+台北隧道段#16;B;2978;大安路南側;25.044926;121.545915
+台北隧道段#15;B;3225;復興南路南側（復興緊急停靠站）;25.044658;121.543415
+台北隧道段#14;B;3271;安東街北側（復興緊急停靠站）;25.044561;121.542838
+台北隧道段#13;B;3379;安東街北側（復興緊急停靠站）;25.044510;121.542189
+台北隧道段#12;B;3429;安東街南側（復興緊急停靠站）;25.044445;121.541605
+台北隧道段#11;B;3852;建國南路北側;25.044614;121.537332
+台北隧道段#10;B;4092;八德路二段;25.044781;121.534958
+台北隧道段#9;B;4358;新生南路北側;25.045482;121.532436
+台北隧道段#8;B;4722;杭州北路北側（華山文化園區內）;25.045695;121.528819
+台北隧道段#7;B;4993;紹興北街北側（華山文化園區內）;25.045702;121.526430
+台北隧道段#6;B;5092;北平東路西側（近天津街路口）;25.045947;121.525208
+台北隧道段#5;B;6455;延平北路北側;25.048373;121.511948
+台北隧道段4B;B;6759;中華路;25.047114;121.509690
+台北隧道段4A;B;7102;中華路;25.044202;121.508762
+台北隧道段1A;B;7814;愛國西路;25.037887;121.506950
+台北隧道段P2;B;8406;汕頭街、大埔街交叉口;25.033528;121.503995
+台北隧道段P7;B;9012;西園路南側;25.033043;121.497879
+台北隧道段P8;B;9410;西園路二段;25.031504;121.494708
+台北隧道段P9;B;9757;西藏路北側;25.029271;121.492157
+台北隧道段P10;B;10079;環河南路二段;25.027515;121.489741
+台北隧道段P11;B;10713;萬安街;25.026362;121.483655
+台北隧道段P12;B;10906;翠華街;25.025787;121.481772
+台北隧道段P13;B;11410;八德路二段;25.023120;121.477805
+台北隧道段P15;B;12007;富山街北側;25.019749;121.473051
+台北隧道段P16;B;12472;文化路一段;25.017255;121.469556
+台北隧道段P17;B;12840;漢生東路南側（板橋車站站區）;25.015130;121.466538
+台北隧道段P18;B;13435;民權路北側（板橋車站站區）;25.011659;121.462338
+台北隧道段P19;B;13824;府中路;25.008849;121.459819
+台北隧道段P20;B;14187;華興街北側;25.006150;121.457431
+台北隧道段P21;B;14703;南雅南路;25.003637;121.453526
+台北隧道段P6;B;8837;艋舺大道萬華車站旁公有停車場內;25.032733;121.499662
+台北隧道西端引道出口;E;16750;新樹路-北107縣道;25.004467;121.433279
+台北隧道西端引道出口;W;16750;新樹路-北107縣道;25.005166;121.433228
+台北01;E;18997;保安街二段;25.005241;121.411323
+台北01;W;18997;保安街二段;25.005452;121.411394
+桃園01;E;21566;萬壽路一段-台1省道;25.012499;121.387252
+桃園01;W;21566;萬壽路一段-台1省道;25.012580;121.387303
+桃園02;E;24110;振興路-桃7鄉道;25.024556;121.365769
+桃園03;E;25286;忠義路一段-桃 105縣道;25.030029;121.355733
+桃園04;E;28087;桃14鄉道;25.043520;121.332000
+桃園04;W;28087;桃14鄉道;25.043591;121.332180
+桃園05;E;30725;仁愛路三段;25.055380;121.309586
+桃園05;W;30725;仁愛路三段;25.055495;121.309642
+桃園06;E;32934;南山路一段;25.059390;121.288349
+桃園06;W;32934;南山路一段;25.059497;121.288350
+桃園07;E;35433;富國路三段-桃15鄉道;25.054813;121.264324
+桃園07;W;35519;富國路三段-桃15鄉道;25.054554;121.263471
+桃園08;E;38381;大竹路-桃19鄉道;25.038608;121.241396
+桃園08;W;38381;大竹路-桃19鄉道;25.038685;121.241312
+桃園09;E;41280;五青路-桃42鄉道;25.019573;121.221580
+桃園09;W;41280;五青路-桃42鄉道;25.019682;121.221454
+桃園10;E;42967;新生路三段-桃113縣道;25.008385;121.210220
+桃園10;W;43715;新生路三段-桃113縣道;25.003527;121.205195
+桃園11;E;45249;聖德路一段-桃43-1鄉道;24.993226;121.195073
+桃園11;W;45249;聖德路一段-桃43-1鄉道;24.993298;121.194987
+桃園12;E;48015;地方道路;24.974615;121.176846
+桃園12;W;48058;地方道路;24.974339;121.176432
+桃園13;E;50459;中山東路一段-桃114縣道;24.959786;121.159036
+桃園13;W;50459;中山東路一段-桃114縣道;24.959874;121.158976
+桃園14;E;52729;和平路-桃81縣道;24.950613;121.138938
+桃園14;W;52729;和平路-桃81縣道;24.950711;121.138887
+桃園15;E;55529;桃106鄉道;24.939307;121.114110
+桃園15;W;55529;桃106鄉道;24.939400;121.114045
+桃園16;E;57828;民富路二段-桃110鄉道;24.925260;121.097554
+桃園16;W;57828;民富路二段-桃110鄉道;24.925324;121.097459
+桃園17;E;60748;地方道路;24.902491;121.083129
+桃園17;W;60748;地方道路;24.902548;121.083027
+新竹01;E;63651;台１省道;24.880011;121.068290
+新竹01;W;63651;台１省道;24.880077;121.068168
+新竹02;W;65020;湖新路-竹13-1鄉道;24.869455;121.061266
+新竹03;W;67280;地方道路;24.851232;121.051312
+新竹04;E;68550;枋寮公路-竹14鄉道;24.840067;121.048442
+新竹04;W;68550;枋寮公路-竹14鄉道;24.840113;121.048228
+新竹05;E;75633;中興路四段-竹112縣道;24.777677;121.033568
+新竹05;W;75633;中興路四段-竹112縣道;24.777701;121.033429
+新竹06;E;78952;寶山路-市竹3鄉道;24.750659;121.019763
+新竹06;W;78957;寶山路-市竹3鄉道;24.750908;121.019742
+新竹07;E;81638;三峰路-竹43鄉道;24.735668;120.999134
+新竹07;W;81640;三峰路-竹43鄉道;24.736059;120.998961
+新竹08;E;84129;竹40鄉道;24.724034;120.978258
+新竹08;W;84129;竹40鄉道;24.724104;120.978210
+新竹09;E;85397;寶新路-竹苗47鄉道;24.717959;120.967608
+新竹09;W;85399;寶新路-竹苗47鄉道;24.718113;120.967509
+苗栗01;E;88587;興隆路-苗7鄉道;24.699791;120.943778
+苗栗01;W;88553;興隆路-苗7鄉道;24.699756;120.943298
+苗栗02;E;91163;中正路-苗124縣道;24.680124;120.929312
+苗栗02;W;91163;中正路-苗124縣道;24.680211;120.929160
+苗栗03;E;93760;尖東產業道路;24.658612;120.914823
+苗栗03;W;93760;尖東產業道路;24.658593;120.914393
+苗栗04;W;97073;中油產業道路;24.639437;120.892674
+苗栗04;E;97100;中油產業道路;24.639015;120.892442
+苗栗05;E;99804;苗15鄉道;24.626557;120.869890
+苗栗05;W;99804;苗15鄉道;24.626701;120.869786
+苗栗06;E;103262;台13甲省道;24.611503;120.839580
+苗栗06;W;103262;台13甲省道;24.611658;120.839516
+苗栗07;W;105615;新港路-苗126縣道;24.602599;120.818712
+苗栗07;E;105625;新港路-苗126縣道;24.602349;120.818741
+苗栗08;W;108368;至公路-台6省道;24.590832;120.794696
+苗栗08;E;108371;至公路-台6省道;24.590554;120.794798
+苗栗09;E;109729;麻園坑道;24.582364;120.785201
+苗栗09;W;109729;麻園坑道;24.582454;120.785053
+苗栗10;E;113061;三湖苗栗道-苗28鄉道;24.558930;120.764757
+苗栗10;W;113069;三湖苗栗道-苗28鄉道;24.558864;120.764332
+苗栗11;W;115339;苗119縣道;24.542542;120.750891
+苗栗11;E;115349;苗119縣道;24.542299;120.751080
+苗栗12;W;116450;苗33鄉道;24.534543;120.744323
+苗栗12;E;116450;苗33鄉道;24.534364;120.744533
+苗栗13;E;119126;苗34-1鄉道;24.513479;120.730969
+苗栗13;W;119126;苗34-1鄉道;24.513616;120.730818
+苗栗14;E;121559;苗36鄉道;24.494139;120.720105
+苗栗14;W;121563;苗36鄉道;24.494196;120.719791
+苗栗15;E;124536;苗121縣道;24.470323;120.706630
+苗栗15;W;124536;苗121縣道;24.470318;120.706455
+苗栗16;W;126321;坪頂路-苗37鄉道;24.454722;120.701916
+苗栗16;E;126331;坪頂路-苗37鄉道;24.454614;120.702303
+苗栗17;E;128311;苗121縣道;24.437134;120.698113
+苗栗17;W;128425;苗121縣道;24.436191;120.697483
+苗栗18;E;131233;苗50鄉道;24.411389;120.691736
+苗栗18;W;131233;苗50鄉道;24.411419;120.691591
+苗栗19;E;133893;苗47鄉道;24.387922;120.686064
+苗栗19;W;133893;苗47鄉道;24.387947;120.685941
+台中01;E;136383;通天路-苗中6鄉道;24.366026;120.680796
+台中01;W;136383;通天路-苗中6鄉道;24.366055;120.680651
+台中02;E;139273;土城路-中26鄉道;24.340339;120.675777
+台中02;W;139273;土城路-中26鄉道;24.340350;120.675629
+台中03;E;141918;甲后路-中132縣道;24.316598;120.673709
+台中03;W;141998;甲后路-中132縣道;24.315807;120.673503
+台中04;E;144078;舊社路;24.297136;120.672004
+台中04;W;144078;舊社路;24.297146;120.671878
+台中05;E;147334;三民路;24.269722;120.661316
+台中05;W;147334;三民路;24.269801;120.661191
+台中06;E;150055;光復路;24.249718;120.645786
+台中06;W;150065;光復路;24.249695;120.645620
+台中07;E;152755;秀雅路;24.226437;120.638873
+台中07;W;152755;秀雅路;24.226446;120.638724
+台中08;E;155549;福雅路-中125縣道;24.201405;120.635469
+台中08;W;155549;福雅路-中125縣道;24.201443;120.635327
+台中09;E;158467;台中港路三段-台12省道;24.176383;120.626622
+台中09;W;158467;台中港路三段-台12省道;24.176425;120.626482
+台中10;E;161275;五權西路二段-中136縣道;24.151718;120.620396
+台中10;W;161275;五權西路二段-中136縣道;24.151735;120.620264
+台中11;E;162685;永春路;24.139095;120.618608
+台中11;W;162685;永春路;24.139107;120.618468
+彰化01;E;168934;聖安路-彰12鄉道;24.082721;120.613199
+彰化01;W;168934;聖安路-彰12鄉道;24.082733;120.613066
+彰化02;E;171722;彰南路五段-台14省道;24.058476;120.606519
+彰化02;W;171722;彰南路五段-台14省道;24.058506;120.606381
+彰化03;E;172960;石牌坑路;24.047611;120.604498
+彰化03;W;172960;石牌坑路;24.047628;120.604310
+彰化04;E;175020;大彰路-彰139縣道;24.028987;120.604329
+彰化05;E;177842;大彰路-彰139縣道;24.004000;120.607929
+彰化06;E;180388;大彰路-彰139縣道;23.980906;120.611421
+彰化06;W;180395;大彰路-彰139縣道;23.980746;120.611168
+彰化07;E;181688;員草路-彰148縣道;23.969113;120.612822
+彰化07;W;181688;員草路-彰148縣道;23.969103;120.612669
+彰化08;E;184354;彰頭82鄉道;23.945305;120.614715
+彰化08;W;184354;彰頭82鄉道;23.945296;120.614596
+彰化09;E;187329;山腳路三段-彰137縣道;23.918537;120.614224
+彰化09;W;187329;山腳路三段-彰137縣道;23.918565;120.614083
+彰化10;E;190154;清水岩路-彰93鄉道;23.895433;120.602913
+彰化10;W;190154;清水岩路-彰93鄉道;23.895498;120.602816
+彰化11;E;192364;員集路一段-彰141縣道;23.881607;120.587444
+彰化11;W;192364;員集路一段-彰141縣道;23.881697;120.587377
+彰化12;E;195008;斗中路二段-彰150縣道;23.868266;120.565654
+彰化12;W;195029;斗中路二段-彰150縣道;23.868363;120.565583
+彰化13;E;196681;中圳路;23.860547;120.551738
+彰化13;W;196681;中圳路;23.860648;120.551684
+彰化14;E;199352;陶朱路-彰100鄉道;23.850757;120.527776
+彰化14;W;199352;陶朱路-彰100鄉道;23.850862;120.527736
+彰化15;E;202222;中央路三段-彰105鄉道;23.844315;120.500544
+彰化15;W;202222;中央路三段-彰105鄉道;23.844444;120.500513
+彰化16;E;205177;中山路一段-台1 省道;23.838296;120.472806
+彰化16;W;205177;中山路一段-台1 省道;23.838399;120.472767
+彰化17;E;207662;田頭堤防;23.826795;120.451465
+彰化17;W;207662;田頭堤防;23.826867;120.451393
+雲林01;E;209677;雲24鄉道;23.812596;120.439116
+雲林01;W;209677;雲24鄉道;23.812652;120.439008
+雲林02;E;212762;西崙路-雲154甲縣道;23.786111;120.430384
+雲林02;W;212762;西崙路-雲154甲縣道;23.786132;120.430256
+雲林03;E;215722;雲32鄉道;23.759421;120.424763
+雲林03;W;215722;雲32鄉道;23.759452;120.424635
+雲林04;E;217983;雲90鄉道;23.740636;120.417861
+雲林04;W;217983;雲90鄉道;23.740713;120.417622
+雲林05;E;219883;廉使路-雲158縣道;23.724361;120.411562
+雲林05;W;219883;廉使路-雲158縣道;23.724401;120.411437
+雲林06;E;222802;雲158縣道;23.701543;120.397662
+雲林06;W;222802;雲158縣道;23.701617;120.397554
+雲林07;E;225207;馬光路-雲158甲縣道;23.683720;120.384029
+雲林07;W;225207;馬光路-雲158甲縣道;23.683787;120.383926
+雲林08;E;228075;雲145縣道;23.662573;120.367882
+雲林08;W;228075;雲145縣道;23.662642;120.367773
+雲林09;E;230682;中央路-雲170鄉道;23.643391;120.353234
+雲林09;W;230682;中央路-雲170鄉道;23.643459;120.353130
+雲林10;E;233842;雲168鄉道;23.618535;120.338131
+雲林10;W;233842;雲168鄉道;23.618566;120.338033
+雲林11;E;236462;東興路-雲145縣道;23.595482;120.333617
+雲林11;W;236462;東興路-雲145縣道;23.595487;120.333485
+嘉義01;E;239167;嘉74鄉道;23.571015;120.332082
+嘉義01;W;239167;嘉74鄉道;23.571023;120.331970
+嘉義02;E;240377;福德路-嘉159縣道;23.560124;120.330630
+嘉義02;W;240377;福德路-嘉159縣道;23.560138;120.330519
+嘉義03;E;243389;嘉157縣道;23.533033;120.327447
+嘉義03;W;243581;嘉157縣道;23.531478;120.327281
+嘉義04;W;246556;嘉166縣道;23.504565;120.325954
+嘉義04;E;246556;嘉166縣道;23.504562;120.326051
+嘉義05;E;248916;春珠麻寮路-嘉49鄉道;23.483292;120.325010
+嘉義05;W;248971;春珠麻寮路-嘉49鄉道;23.482765;120.324880
+嘉義06;W;254679;嘉167縣道;23.431300;120.322336
+嘉義06;E;254679;嘉167縣道;23.431291;120.322473
+嘉義07;W;257222;嘉163縣道;23.408385;120.321211
+嘉義07;E;257222;嘉163縣道;23.408380;120.321351
+嘉義08;W;259428;嘉35鄉道;23.388319;120.320244
+嘉義08;E;259428;嘉35鄉道;23.388316;120.320395
+台南01;W;262359;南80鄉道;23.362678;120.325568
+台南01;E;262359;南80鄉道;23.362720;120.325710
+台南02;W;264697;南78鄉道;23.342408;120.332635
+台南02;E;264697;南78鄉道;23.342450;120.332778
+台南03;W;267799;開元路-台1省道;23.315389;120.339422
+台南03;E;267799;開元路-台1省道;23.315412;120.339562
+台南04;W;270514;義士路-南108鄉道;23.291005;120.344025
+台南04;E;270514;義士路-南108鄉道;23.291029;120.344164
+台南05;W;273569;南112鄉道;23.263720;120.345603
+台南05;E;273569;南112鄉道;23.263696;120.345742
+台南06;W;275549;南118-1鄉道;23.247104;120.338679
+台南06;E;275549;南118-1鄉道;23.247035;120.338800
+台南07;W;278279;中山路-南174縣道;23.227274;120.322863
+台南07;E;278279;中山路-南174縣道;23.227195;120.322977
+台南08;W;280227;台1省道;23.213178;120.311373
+台南08;E;280227;台1省道;23.213100;120.311486
+台南09;W;283258;南176縣道;23.191556;120.293753
+台南09;E;283258;南176縣道;23.191478;120.293867
+台南10;W;285270;麻善公路旁地方道路;23.176397;120.283591
+台南10;E;285270;麻善公路旁地方道路;23.176448;120.283686
+台南11;W;288500;南122鄉道;23.147404;120.276817
+台南11;E;288500;南122鄉道;23.147388;120.276949
+台南12;W;291400;三民路-南113鄉道;23.121664;120.279469
+台南12;E;291400;三民路-南113鄉道;23.121693;120.279598
+台南13;W;294340;環東路一段;23.095992;120.285914
+台南13;E;294340;環東路一段;23.096013;120.286055
+台南14;W;296350;民權路-南135鄉道;23.077901;120.287195
+台南14;E;296350;民權路-南135鄉道;23.077907;120.287339
+台南15;W;299220;大新路-南144鄉道;23.052014;120.288292
+台南15;E;299220;大新路-南144鄉道;23.052019;120.288435
+台南16;W;301200;中山路-台20省道;23.034003;120.289046
+台南16;E;301200;中山路-台20省道;23.034009;120.289206
+台南17;W;303570;西埔一街;23.012698;120.287601
+台南17;E;303570;西埔一街;23.012663;120.287757
+台南18;W;306070;和順路二段-市南10鄉道;22.991817;120.278599
+台南18;E;306070;和順路二段-市南10鄉道;22.991759;120.278739
+台南19;W;308630;中山路三段-南182縣道;22.969554;120.272038
+台南19;E;308630;中山路三段-南182縣道;22.969545;120.272198
+台南20;W;311700;新生街-南149鄉道;22.942421;120.277425
+台南20;E;311700;新生街-南149鄉道;22.942483;120.277571
+台南21;W;316424;南高160-2鄉道;22.903911;120.296822
+台南21;E;316424;南高160-2鄉道;22.903962;120.296944
+高雄01;W;319644;環球路-高184縣道;22.876671;120.307578
+高雄01;E;319644;環球路-高184縣道;22.876690;120.307706
+高雄02;W;323176;玉庫路-高14-1鄉道;22.845351;120.313394
+高雄02;E;323176;玉庫路-高14-1鄉道;22.845374;120.313535
+高雄03;W;325661;山隙路-高14鄉道;22.823483;120.319142
+高雄03;E;325661;山隙路-高14鄉道;22.823534;120.319272
+高雄04;W;327581;嘉新東路二段-高28鄉道;22.807844;120.327200
+高雄04;E;327581;嘉新東路二段-高28鄉道;22.807892;120.327318
+高雄05;W;329650;安招路-高186縣道;22.790791;120.335119
+高雄05;E;329654;安招路-高186縣道;22.790843;120.335251
+高雄06;W;332030;四林路;22.771165;120.344573
+高雄06;E;332030;四林路;22.771220;120.344703
+高雄07;W;335025;民族路-高46-1鄉道;22.746284;120.356275
+高雄07;E;335025;民族路-高46-1鄉道;22.746324;120.356410
+高雄08;W;337281;自由路;22.726345;120.358797
+高雄08;E;337281;自由路;22.726344;120.358938
+高雄09;W;339994;水管路-市高4鄉道;22.706213;120.348965
+高雄09;E;339994;水管路-市高4鄉道;22.706086;120.348996
+高雄10;W;342652;高楠公路-台1省道;22.704601;120.323654
+高雄10;E;342652;高楠公路-台1省道;22.704519;120.323761
+`;
+const ESC = ESC_RAW.trim().split('\n').map(l=>{
+  const [n,ln,m,rd,lat,lon] = l.split(';'); return {n,ln,m:+m,rd,lat:+lat,lon:+lon};
+}).sort((a,b)=>a.m-b.m);
+const LINE_NAME = {E:'東線', W:'西線'}, LINE_DIR = {E:'南下', W:'北上'};
+const tkStr = m => { const a=Math.abs(Math.round(m)), k=Math.floor(a/1000); return `TK${m<0?'-'+String(k).padStart(3,'0'):k}+${String(a%1000).padStart(3,'0')}`; };
+const distStr = d => `${d>=0?'+':'−'}${Math.abs(Math.round(d)).toLocaleString()} m`;
+/* 指定線別在該里程前（里程較大）後（里程較小）最近的逃生門 */
+function escAround(m, ln){
+  const L = ESC.filter(e=>e.ln===ln || e.ln==='B');
+  let lo=null, hi=null;
+  for(const e of L){ if(e.m<=m) lo=e; else { hi=e; break; } }
+  return {lo, hi};
+}
+/* Google Maps：地圖＝標出位置；導航＝從目前位置規劃開車路線到逃生門（手機會開啟 Google Maps App） */
+const escMapUrl = e => `https://www.google.com/maps/search/?api=1&query=${e.lat.toFixed(6)},${e.lon.toFixed(6)}`;
+const escNavUrl = e => `https://www.google.com/maps/dir/?api=1&destination=${e.lat.toFixed(6)},${e.lon.toFixed(6)}&travelmode=driving`;
+function escRow(e, m, label, abs){
+  if(!e) return `<div class="nr"><span class="tg t-esc">${label}</span><span class="sicd">—</span></div>`;
+  const map = escMapUrl(e), nav = escNavUrl(e);
+  return `<div class="nr"><span class="tg t-esc">${label}</span><span class="sicd" style="font-family:inherit">${esc(e.n)}　${tkStr(e.m)}${e.rd?`<br><span class="ds">${esc(e.rd)}</span>`:''}</span>`
+       + `<span class="ds">${abs?Math.abs(Math.round(e.m-m)).toLocaleString()+' m':distStr(e.m-m)}<br><a href="${map}" target="_blank" rel="noopener">地圖</a>｜<a href="${nav}" target="_blank" rel="noopener"><b>導航</b></a></span></div>`;
+}
+/* lnSel：'E'／'W' 只列該線行進方向前、後各一處；null 兩線各列最近一處 */
+function escHtml(m, lnSel, note){
+  if(m==null || isNaN(m)) return '';
+  let h = `<div class="si"><div class="h">逃生門${note?`<small>${note}</small>`:''}</div>`;
+  if(lnSel){
+    const {lo, hi} = escAround(m, lnSel);
+    const [front, back] = lnSel==='E' ? [hi, lo] : [lo, hi];   // 東線南下：里程增加為前方
+    h += escRow(front, m, '前方', true) + escRow(back, m, '後方', true);
+  } else {
+    const near = ['E','W'].map(ln=>{ const {lo, hi} = escAround(m, ln);
+      return !lo ? hi : !hi ? lo : (m-lo.m <= hi.m-m ? lo : hi); });
+    // 兩線最近的是同一處（同名同里程，或隧道段共用）就合併成一列
+    if(near[0] && near[1] && near[0].n===near[1].n && near[0].m===near[1].m) h += escRow(near[0], m, '東／西線');
+    else h += escRow(near[0], m, '東線') + escRow(near[1], m, '西線');
+  }
+  return h + '</div>';
+}
+function setEsc(el, m, lnSel, note){
+  const html = escHtml(m, lnSel, note);
+  if(el._html !== html){ el.innerHTML = html; el._html = html; }
+}
+
 /* 點邊坡單元列或收合的類型標籤：切換展開狀態並重繪兩頁 */
 document.addEventListener('click', e=>{
   const t = e.target.closest('.si [data-tg]'); if(!t) return;
@@ -2077,7 +2430,12 @@ const NBE = `
  * 與站區中點差：苗栗 -0.075 km、新竹 -0.153 km；用中點會讓進站最後約 40 秒的預估偏差達 20~35 秒。
  * 僅北上、僅此兩站有實測；其餘站與南下仍用站區中點。單次量測，之後有新紀錄再修正。 */
 const STOP_KM_NB = {MIL:104.735, HSC:72.044};
-const stopKm = (code, dir) => (dir==='N' && STOP_KM_NB[code]!=null) ? STOP_KM_NB[code] : MID[code];
+/* 南下實測停車點 (km)：2026-11-25 0669 次嘉義→台南 GPS 紀錄，台南停於 TK313+714，比站區中點 TK313+880.5 早 166 m。單次量測。 */
+const STOP_KM_SB = {TNN:313.714};
+const stopKm = (code, dir) => {
+  const t = dir==='N' ? STOP_KM_NB : STOP_KM_SB;
+  return t[code]!=null ? t[code] : MID[code];
+};
 
 const DWELL = {TPE:2, TAC:2};
 const DWELL_DEFAULT = 1.5;   // 苗栗實測停好到重新開車約 1 分 30 秒；其他站尚未實測
@@ -2137,8 +2495,9 @@ loadTDX();
  * 巡航速度 vc 由「總時間 = q.arr - p.dep」反解。曲線來源僅一班車一個區間，其餘為外插，詳見註解。 */
 const PASS_SPEED_KMH = 225;    // 通過(不停)站區速度，由苗栗站區約 500 m、通過約 8 秒估得，非官方數據
 /* 加速度 a(v)：km/h → m/s²。0~250 km/h 為兩次實測平均（2026-10-14 錄影、2026-11-05 GPS 紀錄）；
- * 250 以上為外插（兩次實測最高 251、261 km/h，該區間列車為巡航而非加速，無法定出高速加速度）。 */
-const ACC_PTS = [[0,0.71],[45,0.629],[66,0.561],[70,0.538],[88,0.395],[100,0.4],[105,0.411],[130,0.41],[155,0.36],[160,0.346],[190,0.27],[225,0.255],[250,0.235],[260,0.20],[275,0.12],[300,0.05]];
+ * 250~275 改採 2026-11-25 0669 次嘉義→台南 GPS 紀錄（248→270 km/h 約 0.15~0.16、270→275 約 0.07~0.08）；
+ * 270 以上那段偏低，可能是司機接近目標速度時收手，單次量測；275 以上仍為外插。 */
+const ACC_PTS = [[0,0.71],[45,0.629],[66,0.561],[70,0.538],[88,0.395],[100,0.4],[105,0.411],[130,0.41],[155,0.36],[160,0.346],[190,0.27],[225,0.255],[250,0.235],[260,0.16],[270,0.15],[275,0.08],[300,0.04]];
 /* 減速度 d(v)：km/h → m/s²。25~184 為兩次實測平均；184 以上原為 GPS 中斷的線性補值，
  * 改採 2026-11-05 實測（最高 261 km/h）；261 以上為外插。 */
 const DEC_PTS = [[25,0.29],[40,0.53],[57,0.58],[90,0.575],[110,0.565],[130,0.525],[140,0.516],[154,0.38],[165,0.37],[184,0.33],[215,0.30],[235,0.45],[260,0.43],[300,0.43]];
@@ -2377,9 +2736,10 @@ function render(){
   if(isNaN(meters)){
     $label.innerHTML = $km.value.trim()
       ? '<span class="err">格式無法辨識，請輸入整數里程，例如 98100</span>' : '輸入里程（m），例：98100 = TK98+100';
-    $out.innerHTML=''; setSlope(document.getElementById('slope'), NaN); return;
+    $out.innerHTML=''; setSlope(document.getElementById('slope'), NaN); setEsc(document.getElementById('esc'), NaN); return;
   }
   setSlope(document.getElementById('slope'), meters);
+  setEsc(document.getElementById('esc'), meters, null, '兩線各列最近一處');
   const km = meters/1000;
   const stn = stationAt(km);
   $label.innerHTML = `<b>${fmtTK(meters)}</b>${stn?`　位於${stn}站區`:''}　<span style="color:var(--sub)">時刻表：${(+$day.value===0 && TDX_DAY[ymd(nd)]) ? `TDX（${TDX_DAY[ymd(nd)].updated} 更新）` : (dayInfo(+$day.value,0).elec?'選舉疏運':'一般(2026.02)')}</span>`;
@@ -2450,7 +2810,8 @@ function locate(lat,lon){
     const [x1,y1,c1]=LINE[i],[x2,y2,c2]=LINE[i+1],dx=x2-x1,dy=y2-y1,d2=dx*dx+dy*dy;
     let t=d2?((x-x1)*dx+(y-y1)*dy)/d2:0;t=Math.max(0,Math.min(1,t));
     const off=Math.hypot(x-(x1+t*dx),y-(y1+t*dy));
-    if(!best||off<best.off)best={off,ch:c1+t*(c2-c1),fx:x1+t*dx,fy:y1+t*dy};
+    // 外積 > 0：點在里程增加方向的左手邊＝東側
+    if(!best||off<best.off)best={off,ch:c1+t*(c2-c1),fx:x1+t*dx,fy:y1+t*dy,side:(dx*(y-y1)-dy*(x-x1))>0?'E':'W'};
   }
   return best;
 }
@@ -2460,12 +2821,46 @@ function fmt(ch){
   return 'TK'+sign+(s<0?String(k).padStart(3,'0'):String(k))+'+'+String(m).padStart(3,'0');
 }
 let last=null;
-function show(lat,lon,acc,fromMap){
-  const r=locate(lat,lon);last=Math.round(r.ch);
+/* ===== 東線／西線判斷 =====
+ * 自動：GPS 連續定位時，比較 4～20 秒前的里程，增加＝南下＝東線、減少＝北上＝西線（位移 ≥ LN_MIN_M 且速度 ≥ LN_MIN_KMH 才採用）。
+ * 判斷結果保留 LN_KEEP_MS（停站時沿用）；未能判斷時，改依所在位置在中心線哪側（≥ LN_SIDE_M 才判斷），再不行就兩線都列。 */
+const LN_MIN_M=40, LN_MIN_KMH=15, LN_KEEP_MS=10*60*1000, LN_SIDE_M=10;
+const HIST=[]; let lnAuto=null, lnAutoT=0, lastR=null, lastGps=false;
+let lnMode='A'; try{lnMode=localStorage.getItem('thsr_ln')||'A';}catch(e){}
+function trackLine(ch){
+  const t=Date.now(); HIST.push({t,ch});
+  while(HIST.length && t-HIST[0].t>20000) HIST.shift();
+  const ref=HIST.find(h=>t-h.t>=4000);            // 視窗內最早、且至少 4 秒前的一筆
+  if(!ref) return;
+  const d=ch-ref.ch, v=Math.abs(d)/((t-ref.t)/1000)*3.6;
+  if(Math.abs(d)>=LN_MIN_M && v>=LN_MIN_KMH){ lnAuto=d>0?'E':'W'; lnAutoT=t; }
+}
+function curLine(r, gps){
+  if(lnMode==='E'||lnMode==='W') return {ln:lnMode, how:'手動指定'};
+  if(gps && lnAuto && Date.now()-lnAutoT<LN_KEEP_MS) return {ln:lnAuto, how:'依行進方向'};
+  if(r && r.off>=LN_SIDE_M && r.off<=OFFLINE_LIMIT) return {ln:r.side, how:`依所在側（中心線${r.side==='E'?'東':'西'}側 ${r.off.toFixed(0)} m，僅供參考）`};
+  return {ln:null, how:gps?'判斷中（持續追蹤且移動後自動判斷）':'無法判斷，請手動指定'};
+}
+function renderLine(){
+  document.querySelectorAll('#lnbar button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ln===lnMode)));
+  const st=document.getElementById('lnst'), el=document.getElementById('esc2');
+  if(last==null||!lastR){ st.textContent=''; el.innerHTML=''; el._html=''; return; }
+  const c=curLine(lastR,lastGps);
+  st.innerHTML=c.ln?`<b>${LINE_NAME[c.ln]}（${LINE_DIR[c.ln]}）</b> ${c.how}`:c.how;
+  setEsc(el,last,c.ln,c.ln?`${LINE_NAME[c.ln]}行進方向前後各一處`:'兩線各列最近一處');
+}
+document.querySelectorAll('#lnbar button').forEach(b=>b.addEventListener('click',()=>{
+  lnMode=b.dataset.ln; try{localStorage.setItem('thsr_ln',lnMode);}catch(e){} renderLine();
+}));
+renderLine();
+function show(lat,lon,acc,fromMap,gps){
+  const r=locate(lat,lon);last=Math.round(r.ch);lastR=r;lastGps=!!gps;
+  if(gps && r.off<=OFFLINE_LIMIT) trackLine(r.ch);
   if(window._thsrMap)window._thsrMap(lat,lon,acc,r,fromMap);
   document.getElementById('tk').textContent=fmt(r.ch);
   document.getElementById('num').textContent='數值 '+last+'';
   setSlope(document.getElementById('slope2'), last);
+  renderLine();
   const o=document.getElementById('off');
   o.innerHTML=r.off>OFFLINE_LIMIT?'<span class="warn">不在線路附近（距中心線 '+r.off.toFixed(0)+' m）</span>':'距中心線 '+r.off.toFixed(0)+' m';
   document.getElementById('acc').textContent=acc!=null?'GPS 精度 ±'+Math.round(acc)+' m':'';
@@ -2473,7 +2868,7 @@ function show(lat,lon,acc,fromMap){
   document.getElementById('gm').innerHTML='<a href="https://www.google.com/maps/search/?api=1&query='+lat.toFixed(6)+','+lon.toFixed(6)+'" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600">在 Google Maps 開啟這個位置 →</a>';
 }
 function err(e){document.getElementById('tk').textContent='定位失敗';document.getElementById('num').textContent=(e.code===1||/permission/i.test(e.message)?'此頁面沒有定位權限（嵌在 claude.ai 內時會被擋；請改從獨立 HTTPS 網址開啟，或使用下方手動輸入／貼上座標）':e.message+'（需 HTTPS；GPS 訊號不良也會失敗）');}
-const ok=p=>{document.getElementById('manual').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);show(p.coords.latitude,p.coords.longitude,p.coords.accuracy);};
+const ok=p=>{document.getElementById('manual').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);show(p.coords.latitude,p.coords.longitude,p.coords.accuracy,false,true);};
 const opt={enableHighAccuracy:true,timeout:15000,maximumAge:0};
 let wid=null;
 document.getElementById('go').onclick=()=>navigator.geolocation.getCurrentPosition(ok,err,opt);
@@ -2547,6 +2942,13 @@ function fromTM2(x,y){
   const pts=LINE.map(p=>fromTM2(p[0],p[1]));
   const line=L.polyline(pts,{color:'#d34600',weight:4,opacity:.85}).addTo(map);
   map.fitBounds(line.getBounds());
+  // 逃生門圖層：東線綠、西線藍、台北隧道段紫；縮放 ≥ 13 才顯示，避免全線 292 點擠成一團
+  const ESC_COLOR={E:'#1f7a45',W:'#14689a',B:'#7a4fc0'}, ESC_LN={E:'東線',W:'西線',B:'隧道段（雙線）'};
+  const escLayer=L.layerGroup(ESC.map(e=>L.circleMarker([e.lat,e.lon],{radius:5,color:'#fff',weight:1.5,fillColor:ESC_COLOR[e.ln],fillOpacity:1})
+    .bindPopup(`<b>逃生門 ${esc(e.n)}</b><br>${ESC_LN[e.ln]}　${tkStr(e.m)}${e.rd?'<br>'+esc(e.rd):''}<br><a href="${escMapUrl(e)}" target="_blank" rel="noopener">在 Google Maps 開啟</a>｜<a href="${escNavUrl(e)}" target="_blank" rel="noopener"><b>導航</b></a>`)));
+  const escSync=()=>{ const on=document.getElementById('escmk').checked && map.getZoom()>=13;
+    if(on && !map.hasLayer(escLayer)) escLayer.addTo(map); else if(!on && map.hasLayer(escLayer)) map.removeLayer(escLayer); };
+  map.on('zoomend',escSync); document.getElementById('escmk').addEventListener('change',escSync); escSync();
   let me=null,acc=null,snap=null,first=true;
   const pin=L.divIcon({className:'',html:'<div style="width:14px;height:14px;border-radius:50%;background:#1a73e8;border:2px solid #fff;box-shadow:0 0 4px #0008"></div>',iconSize:[14,14],iconAnchor:[7,7]});
   window._thsrMap=function(lat,lon,accM,r,fromMap){
