@@ -91,10 +91,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #pgB .leaflet-container{font:inherit}
 #pgB .mapbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px;font-size:13px;color:var(--mut)}
 #pgB .mapbar label{display:flex;gap:4px;align-items:center}
-#pgB .lnbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mut)}
-#pgB .lnbar button{padding:4px 12px;font-size:14px}
-#pgB .lnbar button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-#pgB .lnbar b{color:var(--fg);font-size:15px}
+#pgB .side{margin-top:6px;font-size:15px;font-variant-numeric:tabular-nums}
+#pgB .side b{font-size:18px}
+#pgB .side .m{margin-left:4px}
 #pgB .tkpin{background:var(--acc);color:#fff;border-radius:6px;padding:1px 6px;font-weight:700;white-space:nowrap;font-size:12px}
 /* ===== 自動化監測儀器（邊坡單元內／附近）===== */
 .si{--si-acc:#14689a;--si-accbg:#e4f0f8;--si-sub:#5b6560;--si-line:#d9dedb;font-size:14px;line-height:1.5;color:inherit}
@@ -118,6 +117,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .si .ds{font-size:12px;color:var(--si-sub);white-space:nowrap}
 .si .t-TM{background:#eeedfe;color:#3c3489}.si .t-ELP{background:#e6f1fb;color:#0c447c}.si .t-MC{background:#e1f5ee;color:#085041}
 .si .t-CCTV{background:#fbeaf0;color:#72243e}.si .t-STI{background:#faece7;color:#712b13}.si .t-RAIN{background:#dceefc;color:#042c53}
+.si .gd{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;border:1px solid currentColor}
+.si .g-B{color:#b3261e;background:#fdecea}.si .g-C{color:#8a5a00;background:#fff4d6}.si .g-D{color:#3d6b45;background:#eaf3ec}
+@media (prefers-color-scheme: dark){.si .g-B{color:#f4a39c;background:#3b1513}.si .g-C{color:#f2c66d;background:#3a2c0b}.si .g-D{color:#9fd3a9;background:#16291c}}
 .si .t-esc{background:#e6f3ea;color:#1f7a45;white-space:nowrap}.si .ds a{color:inherit}
 .si .t-LC{background:#faeeda;color:#633806}.si .t-ETI{background:#eaf3de;color:#27500a}.si .t-SAA{background:#fcebeb;color:#791f1f}.si .t-DS{background:#f1efe8;color:#444441}
 @media (prefers-color-scheme: dark){
@@ -177,12 +179,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <div class="card">
   <div class="m">最近里程</div>
   <div class="big" id="tk">—</div>
+  <div class="side" id="off"></div>
   <div id="num" class="m"></div>
   <div id="slope2" class="m" style="margin-top:4px;font-variant-numeric:tabular-nums"></div>
-  <div class="lnbar" id="lnbar">線別 <button data-ln="A">自動</button><button data-ln="E">東線</button><button data-ln="W">西線</button> <span id="lnst"></span></div>
   <div id="esc2" class="m" style="margin-top:4px;font-variant-numeric:tabular-nums"></div>
-  <div id="off" style="margin-top:6px"></div>
-  <div id="acc" class="m"></div>
   <div id="gm" style="margin-top:8px"></div>
   <div class="row"><button class="p" id="go">取得目前位置</button><button id="watch">持續追蹤</button><button id="cp">複製數值</button><button id="tocd">帶入列車距離 ›</button></div>
 </div>
@@ -194,12 +194,13 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </div>
 <div class="m">資料：高鐵沿線 KML（17 段，主線）＋ 里程 KMZ（250 m 樁）。線形以 TWD97 TM2 平面距離計，與里程差 &lt; 1 m；已簡化（容差 0.3 m）。
 定位精度取決於手機 GPS（約 5–20 m），隧道內無法定位。離線路 &gt; 500 m 會提示。<br>
-線別「自動」：持續追蹤時依里程增減判斷（里程增加＝南下＝東線，減少＝北上＝西線，需移動約 40 m 以上、時速 15 km/h 以上）；未移動時依所在位置在中心線哪一側（離中心線 10 m 以上才判斷）。GPS 誤差大於雙線間距，靜止時的側別判斷僅供參考，不確定時請手動指定。逃生門資料：高鐵逃生門清單 292 筆，台北隧道段視為雙線共用。</div>
+側別：面向里程增加方向（往左營），中心線左手邊一律為東側、右手邊為西側，不管軌道實際轉向；台北隧道段（TK16+750 以北）另加註實際方位東側（南）、西側（北）。距中心線在 GPS 誤差範圍內時，側別僅供參考。逃生門：東側列東線、西側列西線；資料為高鐵逃生門清單 292 筆，台北隧道段視為雙線共用。</div>
 
 </div></section>
 <script>
 /* ===== 邊坡單元對照（共用：列車距離、里程定位兩頁） =====
  * 來源：Thsrc 邊坡 389 處「389總表」分頁（項次;邊坡編號），第 161 項「併入NO.158」已排除。
+ * 2026-12 依 PCDL-25-0298 附錄一目錄更新 18 筆編號（項次 22、30、91、101、102、160、165、167、186、208、221、222、223、277、294、295、304、338）。
  * 里程起訖取自編號末兩段（m），例 C220-CUTS-ML01-077383-077530 = TK77+383～TK77+530；ML01 東側、ML02 西側、ML00 不分側。
  * 起訖相同的點狀單元（橋台等）以 ±POINT_TOL 公尺視為涵蓋。 */
 const SLOPE_RAW = `
@@ -226,7 +227,7 @@ const SLOPE_RAW = `
 19;C220-TPTL-ML00-076030-076100
 20;C220-TPTL-ML00-076330-076400
 21;C220-CUTS-ML02-076830-076973
-22;C220-CUTS-ML01-076853-076973
+22;C220-CUTS-ML01-076853-077000
 23;C220-CUTS-ML01-077020-077093
 23A;C220-CUTS-ML02-077020-077093
 24;C220-CUTS-ML01-077383-077530
@@ -238,7 +239,7 @@ const SLOPE_RAW = `
 28;C220-FILS-ML01-078945-079140
 29;C220-CUTS-ML01-079715-079750
 29A;C220-FILS-ML02-079715-079875
-30;C220-CUTS-ML01-079815-079875
+30;C220-CUTS-ML01-079770-079875
 31;C220-TPTL-ML00-080000-080031
 32;C220-TPTL-ML00-080100-080131
 33;C220-CUTS-ML01-080131-080325
@@ -303,7 +304,7 @@ const SLOPE_RAW = `
 89;C230-CUTS-ML02-089314-089385
 89A;C230-CUTS-ML01-089500-089530
 90;C230-CUTS-ML01-091612-091747
-91;C230-CUTS-ML02-091697-091947
+91;C230-CUTS-ML02-091612-091747
 92;C230-TPTL-ML00-091850-091950
 93;C230-TPTL-ML00-093100-093200
 94;C230-CUTS-ML02-093541-093670
@@ -315,8 +316,8 @@ const SLOPE_RAW = `
 98;C230-TPTL-ML00-095923-095962
 99;C230-FILS-ML01-095962-096275
 100;C230-CUTS-ML02-095983-096060
-101;C230-CUTS-ML02-096060-096171
-102;C230-TPTL-ML00-096275-096300
+101;C230-CUTS-ML02-096060-096230
+102;C230-TPTL-ML00-096230-096300
 103;C230-TPTL-ML00-096750-096809
 104;C230-CUTS-ML02-096855-097000
 105;C230-CUTS-ML01-096855-097015
@@ -386,13 +387,13 @@ const SLOPE_RAW = `
 157;C230-CUTS-ML02-109370-109470
 158;C240-CUTS-ML02-109805-110049
 159;C240-TLCC-ML00-109920-109920
-160;C240-TLCC-ML01-109948-110049
+160;C240-TLCC-ML01-109805-110049
 162;C240-TLCC-ML00-112218-112237
 163;C240-CUTS-ML00-112237-112340
 164;C240-TLCC-ML00-112492-112492
-165;C240-TPTL-ML00-112929-112929
+165;C240-TPTL-ML00-112980-112980
 166;C240-CUTS-ML01-112929-113050
-167;C240-CUTS-ML02-112929-113020
+167;C240-CUTS-ML02-112980-113020
 168;C240-TPTL-ML00-113220-113220
 169;C240-TPTL-ML00-113359-113359
 170;C240-FILS-ML00-113820-113920
@@ -412,7 +413,7 @@ const SLOPE_RAW = `
 184;C240-ABUT-ML00-117645-117645
 184A;C240-FILS-ML01-117570-117645
 185;C240-ABUT-ML00-117795-117795
-186;C240-FILS-ML02-117795-118015
+186;C240-FILS-ML02-117795-117905
 187;C240-CUTS-ML01-117820-117905
 188;C240-FILS-ML00-117905-118000
 189;C240-CUTS-ML02-118015-118060
@@ -436,7 +437,7 @@ const SLOPE_RAW = `
 205;C240-CUTS-ML01-120543-120630
 206;C240-CUTS-ML02-120543-120630
 207;C240-CUTS-ML01-120830-120920
-208;C240-FILS-ML00-120630-120925
+208;C240-FILS-ML02-120630-120925
 208A;C240-FILS-ML01-120630-120755
 209;C240-ABUT-ML00-120925-120925
 210;C240-ABUT-ML00-120985-120985
@@ -452,9 +453,9 @@ const SLOPE_RAW = `
 218A;C240-FILS-ML01-122000-122430
 219;C240-FILS-ML02-122350-122430
 220;C240-CUTS-ML01-122430-122550
-221;C240-CUTS-ML02-122430-122560
-222;C240-FILS-ML00-122550-122780
-223;C240-CUTS-ML01-122690-122810
+221;C240-CUTS-ML02-122430-122550
+222;C240-FILS-ML00-122550-122650
+223;C240-CUTS-ML01-122650-122810
 224;C240-CUTS-ML02-122650-123030
 225;C240-CUTS-ML01-122810-122930
 226;C240-CUTS-ML01-123440-123590
@@ -516,7 +517,7 @@ const SLOPE_RAW = `
 274;C250-CUTS-ML02-144260-144490
 275;C250-ABUT-ML00-144490-144490
 276;C250-ABUT-ML00-145645-145645
-277;C250-FILS-ML00-145645-145950
+277;C250-FILS-ML01-145645-145950
 277A;C250-FILS-ML02-145645-145950
 278;C250-ABUT-ML00-145957-145957
 279;C250-ABUT-ML00-146142-146142
@@ -535,8 +536,8 @@ const SLOPE_RAW = `
 291;C260-ABUT-ML00-170710-170710
 292;C260-ABUT-ML00-170950-170950
 293;C260-CUTS-ML01-170950-170993
-294;C260-FILS-ML00-170950-170993
-295;C260-TPTL-ML01-170993-171012
+294;C260-FILS-ML02-170950-170993
+295;C260-TPTL-ML01-170950-171012
 296;C260-TPTL-ML02-170993-171012
 297;C260-TPTL-ML00-171660-171705
 298;C260-CUTS-ML02-171705-171736
@@ -546,7 +547,7 @@ const SLOPE_RAW = `
 301;C260-TPTL-ML00-172351-172370
 302;C260-CUTS-ML01-172580-172900
 303;C260-CUTS-ML02-172580-172900
-304;C260-CUTS-ML02-172580-172900
+304;C260-CUTS-ML01-172953-173021
 305;C260-TPTL-ML00-173021-173064
 306;C260-TPTL-ML00-180341-180385
 307;C260-ABUT-ML00-180471-180471
@@ -580,7 +581,7 @@ const SLOPE_RAW = `
 335;C260-CUTS-ML02-183270-183415
 336;C260-CUTS-ML02-183630-183695
 337;C260-CUTS-ML01-183630-183715
-338;C260-CUTS-ML02-183859-183940
+338;C260-CUTS-ML02-183859-184090
 339;C260-CUTS-ML01-183859-184055
 340;C260-CUTS-ML01-184065-184125
 341;C260-CUTS-ML02-184090-184125
@@ -598,6 +599,34 @@ const SLOPES = SLOPE_RAW.trim().split('\n').map(l=>{
   const [no, code] = l.split(';'); const p = code.split('-');
   return {no, code, a:+p[3], b:+p[4]};
 });
+/* ===== 邊坡 2026 年分級（最終分級） =====
+ * 來源：PCDL-25-0298 附錄一目錄（389 處，1151025 v3），「初步／最終分級」欄的最終分級；依項次對應。
+ * 該報告依 STI-FED-2602 修訂後原則重新確認分級。格式：項次:分級 */
+const GRADE_2026_RAW = `
+1:C 2:D 3:C 4:C 5:C 6:D 7:D 8:D 9:D 10:D 11:D 12:D 13:D 14:C 14A:C 14B:D 15:D 16:C 17:D 18:C
+19:C 20:D 21:D 22:D 23:D 23A:D 24:C 25:D 26:C 26A:C 26B:C 27:C 28:C 29:D 29A:D 30:D 31:D 32:D 33:D 34:D
+35:D 36:C 37:C 38:D 39:C 40:D 41:C 42:D 42A:D 43:D 44:D 45:D 46:D 47:D 48:D 49:D 50:C 51:C 52:C 53:D
+54:C 55:D 56:D 57:C 58:D 59:D 60:D 61:D 62:D 63:D 64:D 65:D 66:C 67:C 68:D 69:D 70:D 71:C 72:C 73:C
+73A:D 74:D 75:D 76:D 76A:D 77:C 78:D 79:D 80:D 81:C 82:C 83:D 84:D 85:C 86:C 87:C 88:D 89:D 89A:D 90:D
+91:D 92:D 93:C 94:D 95:C 96:C 96A:D 96B:D 97:D 98:D 99:D 100:D 101:D 102:C 103:D 104:D 105:C 106:C 106A:D 107:C
+108:C 109:D 109A:C 110:D 111:B 112:D 113:D 114:D 115:D 116:D 117:D 118:C 119:C 120:C 121:D 122:C 122A:D 122B:D 123:C 124:C
+125:D 125A:D 126:C 127:D 128:D 129:C 130:C 130A:C 131:B 132:C 132A:C 133:D 134:C 135:D 135A:C 136:C 136A:D 136B:D 137:D 138:D
+139:D 140:D 141:D 142:D 143:D 144:C 144A:C 144B:D 145:D 146:D 147:C 148:C 149:D 150:D 151:C 152:D 153:D 154:C 155:D 156:C
+157:C 158:D 159:D 160:D 162:C 163:C 164:C 165:D 166:D 167:C 168:C 169:C 170:D 171:C 172:C 173:C 174:C 175:D 176:D 177:D
+178:D 179:D 180:D 181:D 182:D 183:D 184:C 184A:D 185:D 186:D 187:D 188:D 189:D 189A:D 190:D 191:D 191A:C 192:D 193:D 194:D
+195:D 196:D 197:C 198:D 199:C 200:C 201:D 202:C 203:D 204:C 205:C 206:C 207:C 208:D 208A:D 209:D 210:D 211:C 212:D 213:C
+213A:D 214:D 215:C 216:D 217:D 218:C 218A:C 219:D 220:D 221:C 222:D 223:D 224:D 225:C 226:B 227:D 228:D 229:C 230:C 231:C
+232:D 233:D 234:D 235:D 236:C 236A:D 237:D 238:D 239:D 240:D 241:D 242:D 243:D 244:D 245:D 246:C 247:D 248:D 249:C 250:C
+251:D 252:D 253:D 254:C 255:D 256:D 257:D 258:C 258A:C 259:C 259A:C 259B:D 259C:D 259D:C 259E:D 259F:D 260:D 261:D 262:D 263:D
+264:D 265:D 266:D 267:D 268:D 269:D 270:D 271:D 272:D 273:D 274:D 275:C 276:C 277:D 277A:C 278:D 279:D 280:D 281:D 282:D
+282A:D 283:C 284:D 285:D 286:D 287:D 288:D 289:D 290:D 291:D 292:D 293:C 294:D 295:C 296:D 297:C 298:D 299:B 299A:D 300:C
+301:D 302:C 303:B 304:C 305:C 306:C 307:D 308:C 309:D 310:D 311:D 312:C 313:D 314:D 315:D 316:C 317:C 318:D 319:C 320:D
+321:C 322:D 323:C 324:C 325:D 326:D 327:C 328:C 329:D 330:C 331:C 332:D 333:D 334:C 335:C 336:C 337:C 338:D 339:B 340:D
+341:D 342:C 343:D 344:D 345:D 346:C 347:C 348:D 349:D
+`;
+const GRADE_2026 = Object.fromEntries(GRADE_2026_RAW.trim().split(/\s+/).map(x=>x.split(':')));
+SLOPES.forEach(s=>{ s.g = GRADE_2026[s.no] || ''; });
+const gradeTag = s => s.g ? `<span class="gd g-${s.g}" title="2026 年最終分級">2026年 ${s.g}級</span>` : '';
 /* ===== 自動化監測儀器 =====
  * 來源：PCDL-22-0125 IoT/CCTV 儀器清單（2026.7.30）「儀器一覽」分頁，共 892 支。
  * 格式：測站;儀器編號;里程(m);側別(E/W/空白);類型
@@ -1543,9 +1572,9 @@ function slopeHtml(meters){
   hit.forEach(s=>{
     const n = s.inst.length, open = SI_OPEN.has(s.code);
     html += n
-      ? `<div class="sirow" data-tg="${esc(s.code)}"><span class="no">項次 ${s.no}</span><span class="sicd">${s.code}</span><span class="bd">${ICON(24)}${n}</span><span class="cv">${open?'▴':'▾'}</span></div>`
+      ? `<div class="sirow" data-tg="${esc(s.code)}"><span class="no">項次 ${s.no}</span><span class="sicd">${s.code}</span>${gradeTag(s)}<span class="bd">${ICON(24)}${n}</span><span class="cv">${open?'▴':'▾'}</span></div>`
         + (open?`<div class="ls">${instList(s)}</div>`:'')
-      : `<div class="sirow"><span class="no">項次 ${s.no}</span><span class="sicd">${s.code}</span></div>`;
+      : `<div class="sirow"><span class="no">項次 ${s.no}</span><span class="sicd">${s.code}</span>${gradeTag(s)}</div>`;
   });
   const near = INST_OUT.filter(i=>Math.abs(i.m-meters)<=NEAR_RANGE).sort((a,b)=>Math.abs(a.m-meters)-Math.abs(b.m-meters));
   if(near.length){
@@ -1889,9 +1918,8 @@ function escHtml(m, lnSel, note){
   if(m==null || isNaN(m)) return '';
   let h = `<div class="si"><div class="h">逃生門${note?`<small>${note}</small>`:''}</div>`;
   if(lnSel){
-    const {lo, hi} = escAround(m, lnSel);
-    const [front, back] = lnSel==='E' ? [hi, lo] : [lo, hi];   // 東線南下：里程增加為前方
-    h += escRow(front, m, '前方', true) + escRow(back, m, '後方', true);
+    const {lo, hi} = escAround(m, lnSel);                      // 里程較小＝往南港、較大＝往左營
+    h += escRow(lo, m, '往南港', true) + escRow(hi, m, '往左營', true);
   } else {
     const near = ['E','W'].map(ln=>{ const {lo, hi} = escAround(m, ln);
       return !lo ? hi : !hi ? lo : (m-lo.m <= hi.m-m ? lo : hi); });
@@ -2821,54 +2849,36 @@ function fmt(ch){
   return 'TK'+sign+(s<0?String(k).padStart(3,'0'):String(k))+'+'+String(m).padStart(3,'0');
 }
 let last=null;
-/* ===== 東線／西線判斷 =====
- * 自動：GPS 連續定位時，比較 4～20 秒前的里程，增加＝南下＝東線、減少＝北上＝西線（位移 ≥ LN_MIN_M 且速度 ≥ LN_MIN_KMH 才採用）。
- * 判斷結果保留 LN_KEEP_MS（停站時沿用）；未能判斷時，改依所在位置在中心線哪側（≥ LN_SIDE_M 才判斷），再不行就兩線都列。 */
-const LN_MIN_M=40, LN_MIN_KMH=15, LN_KEEP_MS=10*60*1000, LN_SIDE_M=10;
-const HIST=[]; let lnAuto=null, lnAutoT=0, lastR=null, lastGps=false;
-let lnMode='A'; try{lnMode=localStorage.getItem('thsr_ln')||'A';}catch(e){}
-function trackLine(ch){
-  const t=Date.now(); HIST.push({t,ch});
-  while(HIST.length && t-HIST[0].t>20000) HIST.shift();
-  const ref=HIST.find(h=>t-h.t>=4000);            // 視窗內最早、且至少 4 秒前的一筆
-  if(!ref) return;
-  const d=ch-ref.ch, v=Math.abs(d)/((t-ref.t)/1000)*3.6;
-  if(Math.abs(d)>=LN_MIN_M && v>=LN_MIN_KMH){ lnAuto=d>0?'E':'W'; lnAutoT=t; }
+/* ===== 側別判斷：只看面向 =====
+ * 面向里程增加方向（往左營），位置在中心線左手邊＝東側、右手邊＝西側，不管軌道實際轉向（外積判斷，見 locate）。
+ * 台北隧道段（TK16+750 以北）線形東西走向，另加註實際方位：東側（南）、西側（北）。
+ * 逃生門依此側別：東側列東線、西側列西線，往南港、往左營各一處。 */
+const TPE_TUNNEL_END = 16750;
+function sideLabel(r){
+  const base = r.side==='E' ? '東側' : '西側';
+  return r.ch < TPE_TUNNEL_END ? `${base}（${r.side==='E'?'南':'北'}）` : base;
 }
-function curLine(r, gps){
-  if(lnMode==='E'||lnMode==='W') return {ln:lnMode, how:'手動指定'};
-  if(gps && lnAuto && Date.now()-lnAutoT<LN_KEEP_MS) return {ln:lnAuto, how:'依行進方向'};
-  if(r && r.off>=LN_SIDE_M && r.off<=OFFLINE_LIMIT) return {ln:r.side, how:`依所在側（中心線${r.side==='E'?'東':'西'}側 ${r.off.toFixed(0)} m，僅供參考）`};
-  return {ln:null, how:gps?'判斷中（持續追蹤且移動後自動判斷）':'無法判斷，請手動指定'};
-}
-function renderLine(){
-  document.querySelectorAll('#lnbar button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.ln===lnMode)));
-  const st=document.getElementById('lnst'), el=document.getElementById('esc2');
-  if(last==null||!lastR){ st.textContent=''; el.innerHTML=''; el._html=''; return; }
-  const c=curLine(lastR,lastGps);
-  st.innerHTML=c.ln?`<b>${LINE_NAME[c.ln]}（${LINE_DIR[c.ln]}）</b> ${c.how}`:c.how;
-  setEsc(el,last,c.ln,c.ln?`${LINE_NAME[c.ln]}行進方向前後各一處`:'兩線各列最近一處');
-}
-document.querySelectorAll('#lnbar button').forEach(b=>b.addEventListener('click',()=>{
-  lnMode=b.dataset.ln; try{localStorage.setItem('thsr_ln',lnMode);}catch(e){} renderLine();
-}));
-renderLine();
-function show(lat,lon,acc,fromMap,gps){
-  const r=locate(lat,lon);last=Math.round(r.ch);lastR=r;lastGps=!!gps;
-  if(gps && r.off<=OFFLINE_LIMIT) trackLine(r.ch);
+function show(lat,lon,acc,fromMap){
+  const r=locate(lat,lon);last=Math.round(r.ch);
   if(window._thsrMap)window._thsrMap(lat,lon,acc,r,fromMap);
   document.getElementById('tk').textContent=fmt(r.ch);
   document.getElementById('num').textContent='數值 '+last+'';
   setSlope(document.getElementById('slope2'), last);
-  renderLine();
-  const o=document.getElementById('off');
-  o.innerHTML=r.off>OFFLINE_LIMIT?'<span class="warn">不在線路附近（距中心線 '+r.off.toFixed(0)+' m）</span>':'距中心線 '+r.off.toFixed(0)+' m';
-  document.getElementById('acc').textContent=acc!=null?'GPS 精度 ±'+Math.round(acc)+' m':'';
+  const o=document.getElementById('off'), gpsTxt=acc!=null?'<span class="m">GPS ±'+Math.round(acc)+' m</span>':'';
+  const el=document.getElementById('esc2');
+  if(r.off>OFFLINE_LIMIT){
+    o.innerHTML='<span class="warn">不在線路附近（距中心線 '+r.off.toFixed(0)+' m）</span> '+gpsTxt;
+    setEsc(el,last,null,'兩線各列最近一處');
+  }else{
+    // 例：軌道東側（南） 120 m GPS ±5 m
+    o.innerHTML='<b>軌道'+sideLabel(r)+'</b>　<b>'+r.off.toFixed(0)+' m</b> '+gpsTxt;
+    setEsc(el,last,r.side,LINE_NAME[r.side]+'，往南港、往左營各一處');
+  }
   // Google Maps 連結（search API，免金鑰）：開啟後標出目前座標
   document.getElementById('gm').innerHTML='<a href="https://www.google.com/maps/search/?api=1&query='+lat.toFixed(6)+','+lon.toFixed(6)+'" target="_blank" rel="noopener" style="color:var(--acc);font-weight:600">在 Google Maps 開啟這個位置 →</a>';
 }
 function err(e){document.getElementById('tk').textContent='定位失敗';document.getElementById('num').textContent=(e.code===1||/permission/i.test(e.message)?'此頁面沒有定位權限（嵌在 claude.ai 內時會被擋；請改從獨立 HTTPS 網址開啟，或使用下方手動輸入／貼上座標）':e.message+'（需 HTTPS；GPS 訊號不良也會失敗）');}
-const ok=p=>{document.getElementById('manual').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);show(p.coords.latitude,p.coords.longitude,p.coords.accuracy,false,true);};
+const ok=p=>{document.getElementById('manual').value=p.coords.latitude.toFixed(6)+','+p.coords.longitude.toFixed(6);show(p.coords.latitude,p.coords.longitude,p.coords.accuracy);};
 const opt={enableHighAccuracy:true,timeout:15000,maximumAge:0};
 let wid=null;
 document.getElementById('go').onclick=()=>navigator.geolocation.getCurrentPosition(ok,err,opt);
