@@ -120,9 +120,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .si .gd{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap;border:1px solid currentColor}
 .si .g-B{color:#b3261e;background:#fdecea}.si .g-C{color:#8a5a00;background:#fff4d6}.si .g-D{color:#3d6b45;background:#eaf3ec}
 @media (prefers-color-scheme: dark){.si .g-B{color:#f4a39c;background:#3b1513}.si .g-C{color:#f2c66d;background:#3a2c0b}.si .g-D{color:#9fd3a9;background:#16291c}}
+.si .t-dws{background:#fdecea;color:#b3261e;white-space:nowrap}.si .t-dws.off{background:#eee;color:#888;text-decoration:line-through}
+.si .dwsnote{font-size:12px;color:#b3261e}
 .si .t-esc{background:#e6f3ea;color:#1f7a45;white-space:nowrap}.si .ds a{color:inherit}
 .si .t-LC{background:#faeeda;color:#633806}.si .t-ETI{background:#eaf3de;color:#27500a}.si .t-SAA{background:#fcebeb;color:#791f1f}.si .t-DS{background:#f1efe8;color:#444441}
 @media (prefers-color-scheme: dark){
+.si .t-dws{background:#3b1513;color:#f4a39c}.si .t-dws.off{background:#2c3531;color:#7d8a84}.si .dwsnote{color:#f4a39c}
 .si .t-TM{background:#3c3489;color:#cecbf6}.si .t-ELP{background:#0c447c;color:#b5d4f4}.si .t-MC{background:#085041;color:#9fe1cb}
 .si .t-CCTV{background:#72243e;color:#f4c0d1}.si .t-STI{background:#712b13;color:#f5c4b3}.si .t-RAIN{background:#042c53;color:#85b7eb}
 .si .t-esc{background:#16291f;color:#5fcf8c}.si .t-LC{background:#633806;color:#fac775}.si .t-ETI{background:#27500a;color:#c0dd97}.si .t-SAA{background:#791f1f;color:#f7c1c1}.si .t-DS{background:#444441;color:#d3d1c7}}
@@ -175,7 +178,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 
 <div id="map"><div class="m" style="padding:14px">地圖載入中…（需連網）</div></div>
-<div class="mapbar"><label><input type="checkbox" id="follow" checked style="width:auto"> 地圖跟隨目前位置</label><label><input type="checkbox" id="escmk" checked style="width:auto"> 逃生門</label><span>點地圖任一處可查詢該點最近里程</span></div>
+<div class="mapbar"><label><input type="checkbox" id="follow" checked style="width:auto"> 地圖跟隨目前位置</label><label><input type="checkbox" id="escmk" checked style="width:auto"> 逃生門</label><label><input type="checkbox" id="dwsmk" checked style="width:auto"> DWS-LS</label><span>點地圖任一處可查詢該點最近里程</span></div>
 <div class="card">
   <div class="m">最近里程</div>
   <div class="big" id="tk">—</div>
@@ -1583,7 +1586,106 @@ function slopeHtml(meters){
       return `<div class="nr"><span class="tg t-${i.t}">${i.t}</span><span class="sicd">${esc(i.id)}<br><span class="ds">${esc(i.st)}</span></span><span class="ds">${d>=0?'+':'−'}${Math.abs(d)} m</span></div>`;
     }).join('');
   }
-  return html + '</div>';
+  return html + dwsHtml(meters) + '</div>';
+}
+/* ===== DWS-LS 邊坡滑動偵測器（災害告警系統） =====
+ * 來源：DWS-LS 偵測器清單 xlsx（71 支，其中 5 支註記功能已取消）。
+ * 格式：識別碼;地點里程(m);範圍起(m);範圍迄(m);側別;結構型式;X=功能已取消;備註
+ * 側別：E 東側路塹、W 西側路塹、B 東及西側、T 隧道洞口（原表無範圍，以地點 ±SLOPE_POINT_TOL 視為涵蓋）。 */
+const DWS_RAW = `
+1601LS;19017;19017;19017;T;迴龍隧道北端入口;;
+1602LS;28470;28450;28510;W;西側路塹;;
+1603LS;29417;29417;29417;T;桃園2號隧道北端入口;;
+1604LS;31022;31022;31022;T;桃園3號隧道北端入口;X;現場已拆除
+1605LS;31820;31778;31900;W;西側路塹;;
+2501LS;70759;70759;70759;T;犁頭山隧道南端入口;;
+2601LS;76940;76806;77004;W;西側路塹;;
+2602LS;77450;77418;77548;E;東側路塹;;
+2603LS;77687;77687;77747;W;西側路塹;;2026/6/26 08:43 告警作動，TSR0 自動設定 TK76+000~TK78+998（雙線）
+2604LS;78560;78550;78570;W;西側路塹;;
+2605LS;79050;78950;79110;W;西側路塹;;
+2606LS;81223;81223;81223;T;寶山1號A隧道北端入口;;
+2607LS;81370;81370;81370;T;寶山1號A隧道南端入口;;
+2608LS;81378;81370;81380;E;東側路塹;X;
+2609LS;81570;81550;81604;E;東側路塹;;
+2610LS;81930;81900;81970;E;東側路塹;;
+2611LS;83260;83200;83300;W;西側路塹;;
+2612LS;84700;84680;84740;E;東側路塹;;
+2613LS;85430;85404;85460;W;西側路塹;;
+2614LS;86250;86218;86262;W;西側路塹;;
+2632LS;86350;86340;86390;W;西側路塹;;
+2615LS;86358;86320;86420;E;東側路塹;;
+2633LS;88250;88250;88450;E;東側路塹;;
+2634LS;93165;93150;93190;E;東側路塹;;
+2616LS;93642;93570;93675;W;西側路塹;;
+2617LS;93840;93765;93930;E;東側路塹;;
+2618LS;96090;96080;96100;W;西側路塹;;
+2619LS;96140;96120;96160;W;西側路塹;;
+2620LS;96935;96900;96975;E;東側路塹;;
+2621LS;97550;97520;97580;E;東側路塹;;
+2622LS;98880;98820;98930;E;東側路塹;;
+2623LS;98910;98870;98940;W;西側路塹;;
+2635LS;99115;99115;99150;W;西側路塹;X;
+2624LS;99587;99567;99597;W;西側路塹;;
+2625LS;99850;99840;99906;E;東側路塹;;
+2626LS;100285;100275;100355;W;西側路塹;;
+2627LS;100310;100229;100359;E;東側路塹;;
+2628LS;100690;100680;100750;W;西側路塹;;
+2629LS;100820;100800;100830;E;東側路塹;;
+2630LS;101420;101390;101493;E;東側路塹;;
+2631LS;102700;102680;102730;W;西側路塹;;
+3001LS;103663;103560;103720;E;東側路塹;;
+3101LS;109140;109100;109170;E;東側路塹;;
+3117LS;113000;112970;113000;W;西側路塹;;
+3102LS;113196;113196;113196;T;西湖1號隧道北端入口;;
+3103LS;114949;114949;114949;T;西湖2號隧道南端入口;X;
+3104LS;117540;117478;117616;W;西側路塹;;
+3105LS;117860;117824;117902;E;東側路塹;;
+3106LS;118765;118711;118807;E;東側路塹;;
+3107LS;118870;118830;118888;E;東側路塹;;
+3108LS;119843;119843;119843;T;通宵2號隧道南端入口;X;
+3109LS;120350;120320;120360;E;東側路塹;;
+3118LS;120550;120525;120550;E;東側路塹;;
+3119LS;120555;120540;120590;W;西側路塹;;
+3110LS;121050;121000;121150;E;東側路塹;;
+3111LS;121692;121660;121700;E;東側路塹;;
+3112LS;121785;121785;121785;T;通宵4號隧道北端入口;;
+3120LS;122795;122700;122800;W;西側路塹;;
+3113LS;122880;122860;122900;W;西側路塹;;
+3121LS;123505;123500;123590;B;東及西側路塹;;
+3122LS;124135;124110;124220;W;西側路塹;;
+3114LS;125845;125801;125901;E;東側路塹;;
+3115LS;126070;125950;126240;B;東及西側路塹;;
+3501LS;129530;129510;129650;E;東側路塹;;
+4101LS;171961;171936;171986;E;東側路塹;;
+4102LS;172634;172599;172681;E;東側路塹;;
+4103LS;172755;172648;172850;W;西側路塹;;
+4104LS;180888;180845;180943;E;東側路塹;;
+4105LS;180901;180856;180942;W;西側路塹;;
+4106LS;182695;182655;182751;E;東側路塹;;
+4107LS;183290;183270;183400;E;東側路塹;;
+`;
+const DWS = DWS_RAW.trim().split('\n').map(l=>{
+  const [id,m,a,b,sd,ty,x,nt] = l.split(';'); return {id,m:+m,a:+a,b:+b,sd,ty,off:x==='X',nt};
+}).sort((p,q)=>p.m-q.m);
+const DWS_NEAR = 300;                         // 範圍外列出 ±m 內最近的偵測器
+const DWS_SIDE = {E:'東側',W:'西側',B:'東西側',T:'洞口'};
+const dwsCover = (d,m) => d.a===d.b ? Math.abs(m-d.a)<=SLOPE_POINT_TOL : m>=d.a && m<=d.b;
+const dwsRange = d => d.a===d.b ? tkStr(d.m) : `${tkStr(d.a)}～${tkStr(d.b)}`;
+function dwsRow(d, m){
+  const dd = Math.round(d.m-m);
+  return `<div class="nr"><span class="tg t-dws${d.off?' off':''}">${d.id}</span>`
+    + `<span class="sicd" style="font-family:inherit">${esc(d.ty)}　${dwsRange(d)}${d.off?'<br><span class="ds">功能已取消</span>':''}${d.nt?`<br><span class="dwsnote">${esc(d.nt)}</span>`:''}</span>`
+    + `<span class="ds">${DWS_SIDE[d.sd]}<br>${dd>=0?'+':'−'}${Math.abs(dd)} m</span></div>`;
+}
+/* 涵蓋該里程的 DWS-LS 偵測器；都沒有時列 ±DWS_NEAR 內最近者 */
+function dwsHtml(m){
+  const hit = DWS.filter(d=>dwsCover(d,m));
+  let h = `<div class="h" style="margin-top:10px">DWS-LS 滑動偵測器`;
+  if(hit.length) return h + `<small>涵蓋此里程</small></div>` + hit.map(d=>dwsRow(d,m)).join('');
+  const near = DWS.filter(d=>Math.abs(d.m-m)<=DWS_NEAR).sort((p,q)=>Math.abs(p.m-m)-Math.abs(q.m-m));
+  if(!near.length) return '';
+  return h + `<small>不在偵測範圍內，±${DWS_NEAR} m 最近</small></div>` + near.map(d=>dwsRow(d,m)).join('');
 }
 /* 寫入容器：內容沒變就不重寫（每秒重繪時不閃動、不跳回頂端） */
 function setSlope(el, meters){
@@ -2959,6 +3061,16 @@ function fromTM2(x,y){
   const escSync=()=>{ const on=document.getElementById('escmk').checked && map.getZoom()>=13;
     if(on && !map.hasLayer(escLayer)) escLayer.addTo(map); else if(!on && map.hasLayer(escLayer)) map.removeLayer(escLayer); };
   map.on('zoomend',escSync); document.getElementById('escmk').addEventListener('change',escSync); escSync();
+  // DWS-LS 圖層：依里程內插到線形中心線上（無原始座標），運作中紅、已取消灰；縮放 ≥ 12 才顯示
+  const chToLL=ch=>{ for(let i=0;i<LINE.length-1;i++){ const [x1,y1,c1]=LINE[i],[x2,y2,c2]=LINE[i+1];
+      if(ch>=c1&&ch<=c2){ const t=(ch-c1)/(c2-c1); return fromTM2(x1+t*(x2-x1),y1+t*(y2-y1)); } } return null; };
+  const dwsLayer=L.layerGroup(DWS.map(d=>{ const ll=chToLL(d.m); if(!ll) return null;
+    return L.circleMarker(ll,{radius:6,color:'#fff',weight:1.5,fillColor:d.off?'#9aa6a0':'#b3261e',fillOpacity:1})
+      .bindPopup(`<b>DWS-LS ${d.id}</b>${d.off?'（功能已取消）':''}<br>${esc(d.ty)}<br>偵測器 ${tkStr(d.m)}${d.a!==d.b?`<br>範圍 ${dwsRange(d)}`:''}${d.nt?'<br>'+esc(d.nt):''}<br><span style="color:#888">位置依里程內插於中心線，非實測座標</span>`);
+  }).filter(Boolean));
+  const dwsSync=()=>{ const on=document.getElementById('dwsmk').checked && map.getZoom()>=12;
+    if(on && !map.hasLayer(dwsLayer)) dwsLayer.addTo(map); else if(!on && map.hasLayer(dwsLayer)) map.removeLayer(dwsLayer); };
+  map.on('zoomend',dwsSync); document.getElementById('dwsmk').addEventListener('change',dwsSync); dwsSync();
   let me=null,acc=null,snap=null,first=true;
   const pin=L.divIcon({className:'',html:'<div style="width:14px;height:14px;border-radius:50%;background:#1a73e8;border:2px solid #fff;box-shadow:0 0 4px #0008"></div>',iconSize:[14,14],iconAnchor:[7,7]});
   window._thsrMap=function(lat,lon,accM,r,fromMap){
